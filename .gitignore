@@ -1,5 +1,6 @@
 .*.sw?
 *.o
 *.ali
+b~*.ad[bs]
 part1
 part2
