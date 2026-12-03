@@ -1,0 +1,56 @@
+project Main is
+
+   type Build_Profile_Kind is ("development", "release");
+   Build_Profile : Build_Profile_Kind := "development";
+
+   for Main use ("part1", "part2");
+
+   for Source_Dirs use (".");
+   for Object_Dir use "build/" & Build_Profile;
+   for Create_Missing_Dirs use "True";
+
+   Common_Compiler_Switches := (
+      "-gnat2022" -- Support Ada 2022 feature set
+     ,"-g"        -- Generate debug info
+     ,"-gnatwa"   -- Enable all warnings
+     ,"-gnatw.X"  -- Disable warnings for No_Exception_Propagation
+     ,"-gnatVa"   -- All validity checks
+     ,"-gnaty3"   -- Specify indentation level of 3
+     ,"-gnatya"   -- Check attribute casing
+     ,"-gnatyA"   -- Use of array index numbers in array attributes
+     ,"-gnatyB"   -- Check Boolean operators
+     ,"-gnatyb"   -- Blanks not allowed at statement end
+     ,"-gnatyc"   -- Check comments
+     ,"-gnaty-d"  -- Disable check no DOS line terminators present
+     ,"-gnatye"   -- Check end/exit labels
+     ,"-gnatyf"   -- No form feeds or vertical tabs
+     ,"-gnatyh"   -- No horizontal tabs
+     ,"-gnatyi"   -- Check if-then layout
+     ,"-gnatyI"   -- check mode IN keywords
+     ,"-gnatyk"   -- Check keyword casing
+     ,"-gnatyl"   -- Check layout
+     ,"-gnatyM86" -- Check maximum line length
+     ,"-gnatyn"   -- Check casing of entities in Standard
+     ,"-gnatyO"   -- Check that overriding subprograms are explicitly marked as such
+     ,"-gnatyp"   -- Check pragma casing
+     ,"-gnatyr"   -- Check identifier references casing
+     ,"-gnatyS"   -- Check no statements after THEN/ELSE
+     ,"-gnatyt"   -- Check token spacing
+     ,"-gnatyu"   -- Check unnecessary blank lines
+     ,"-gnatyx"   -- Check extra parentheses
+   );
+
+   package Compiler is
+      case Build_Profile is
+         when "development" =>
+            for Switches ("Ada") use Common_Compiler_Switches & ("-Og");
+
+         when "release" =>
+            for Switches ("Ada") use Common_Compiler_Switches & ( "-O3");
+
+         when others =>
+            null;
+      end case;
+   end Compiler;
+
+end Main;

@@ -2,5 +2,6 @@
 *.o
 *.ali
 b~*.ad[bs]
+build/
 part1
 part2
