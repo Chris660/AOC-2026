@@ -15,24 +15,24 @@ procedure Part2 is
 
    type ID_Record_Array is array (Positive range <>) of ID_Record;
 
-   -- Accumulate per ID counts
+   --  Accumulate per ID counts
    Counts : array (Container_ID) of Natural := [others => 0];
 
-   -- Array of container IDs with non-zero counts
+   --  Array of container IDs with non-zero counts
    Num_Records : Natural := 0;
 
    Input_File : File_Type;
    Input_ID   : Container_ID;
 
 begin
-   -- Each input line contains a single ID.
-   -- Increment the associated count in Counts.
+   --  Each input line contains a single ID.
+   --  Increment the associated count in Counts.
    Open (Input_File, Mode => In_File, Name => "input");
    while not End_Of_File (Input_File) loop
       Get (Input_File, Natural (Input_ID));
 
       if Counts (Input_ID) = 0 then
-         -- Count every unique ID encountered
+         --  Count every unique ID encountered
          Num_Records := @ + 1;
       end if;
 
@@ -40,13 +40,13 @@ begin
    end loop;
    Close (Input_File);
 
-   -- Build then sort an array of records with non-zero counts.
+   --  Build then sort an array of records with non-zero counts.
    declare
       Records : ID_Record_Array (1 .. Num_Records);
       Next    : Integer := Records'First;
 
-      -- Order ID_Records by Count only
-      function "<" (A, B : in ID_Record) return Boolean
+      --  Order ID_Records by Count only
+      function "<" (A, B : ID_Record) return Boolean
       is (A.Count < B.Count);
 
       procedure Sort_Records is new
@@ -55,8 +55,8 @@ begin
            Element_Type => ID_Record,
            Array_Type   => ID_Record_Array);
 
-      -- Calculate product of ID_Record IDs in Slice
-      function ID_Product (Slice : in ID_Record_Array) return Natural
+      --  Calculate product of ID_Record IDs in Slice
+      function ID_Product (Slice : ID_Record_Array) return Natural
       is ([for X of Slice => Natural (X.ID)]'Reduce ("*", 1));
 
    begin

@@ -1,7 +1,7 @@
 with Ada.Text_IO; use Ada.Text_IO;
 
 procedure Part2 is
-   -- XXX: should determine from input
+   --  XXX: should determine from input
    Map_Size : constant := 141;
 
    subtype Map_Index is Natural range 1 .. Map_Size;
@@ -22,7 +22,7 @@ procedure Part2 is
    Puzzle       : constant Map := Read_Map;
    Square_Count : Natural := 0;
 
-   -- Corner coordinates
+   --  Corner coordinates
    X1, X2, Y1, Y2 : Map_Index;
 
 begin
@@ -35,13 +35,13 @@ begin
             X1 := Col;
             X2 := X1 + Offset;
 
-            -- There are Offset - 1 (side length - 2) possible "rotations"
-            -- Start with a rotation of 0 points.
+            --  There are Offset - 1 (side length - 2) possible "rotations"
+            --  Start with a rotation of 0 points.
             for Rotation in Natural range 0 .. Offset - 1 loop
-               if    Puzzle (Y1) (X1 + Rotation) = '#' -- top left
-                 and Puzzle (Y1 + Rotation) (X2) = '#' -- top right
-                 and Puzzle (Y2 - Rotation) (X1) = '#' -- bottom left
-                 and Puzzle (Y2) (X2 - Rotation) = '#' -- bottom right
+               if Puzzle (Y1) (X1 + Rotation) = '#' and then -- top left
+                  Puzzle (Y1 + Rotation) (X2) = '#' and then -- top right
+                  Puzzle (Y2 - Rotation) (X1) = '#' and then -- bottom left
+                  Puzzle (Y2) (X2 - Rotation) = '#'          -- bottom right
                then
                   Square_Count := @ + 1;
                end if;

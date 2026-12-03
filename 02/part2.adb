@@ -61,11 +61,11 @@ procedure Part2 is
       Token_Index      : Waypoint_Index;
       Waypoints        : constant array (Waypoint_Index) of Waypoint := "roygbv";
    begin
-      -- The robot always starts at position 'r'
+      --  The robot always starts at position 'r'
       Token_Index := Index_Of ('r');
 
-      -- The maximum possible distance (6) would be a move to the same token.
-      -- Then the token at Position - 1, Position - 2, ...
+      --  The maximum possible distance (6) would be a move to the same token.
+      --  Then the token at Position - 1, Position - 2, ...
       for Offset in Waypoint_Index loop
          Num_Available := Available_Tokens (Token_Index);
          Program (Program_Index .. Program_Index + Num_Available - 1) :=
@@ -85,7 +85,6 @@ begin
       Put ("Original distance: ");
       Put_Line (Distance_Travelled (Program)'Image);
 
-      -- NOTE: could have calculated the total steps instead of writing out a new program
       Maximise_Distance (Program);
 
       Put ("Maximised distance:");

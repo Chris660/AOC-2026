@@ -27,7 +27,7 @@ procedure Part1 is
 begin
    Open (Input_File, Mode => In_File, Name => "input");
    declare
-      Program  : Program_String := Get_Line (Input_File);
+      Program  : constant Program_String := Get_Line (Input_File);
       Position : Waypoint_Index := 0;
       Distance : Natural := 0;
       Steps    : Natural;

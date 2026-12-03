@@ -1,7 +1,7 @@
 with Ada.Text_IO; use Ada.Text_IO;
 
 procedure Part1 is
-   -- XXX: should determine from input
+   --  XXX: should determine from input
    Map_Size : constant := 141;
 
    subtype Map_Index is Positive range 1 .. Map_Size;
@@ -25,10 +25,10 @@ begin
    for Offset in Map_Index range 1 .. Map_Size - 1 loop
       for Row in 1 .. Map_Size - Offset loop
          for Col in 1 .. Map_Size - Offset loop
-            if Puzzle (Row) (Col) = '#'
-              and Puzzle (Row) (Col + Offset) = '#'
-              and Puzzle (Row + Offset) (Col) = '#'
-              and Puzzle (Row + Offset) (Col + Offset) = '#'
+            if Puzzle (Row) (Col) = '#'          and then
+               Puzzle (Row) (Col + Offset) = '#' and then
+               Puzzle (Row + Offset) (Col) = '#' and then
+               Puzzle (Row + Offset) (Col + Offset) = '#'
             then
                Square_Count := @ + 1;
             end if;

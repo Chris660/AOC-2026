@@ -14,8 +14,8 @@ procedure Part1 is
    Input_ID   : Natural;
 
 begin
-   -- Each input line contains a single ID.
-   -- Increment the associated count in Counts.
+   --  Each input line contains a single ID.
+   --  Increment the associated count in Counts.
    Open (Input_File, Mode => In_File, Name => "input");
    while not End_Of_File (Input_File) loop
       Get (Input_File, Input_ID);
@@ -23,8 +23,8 @@ begin
    end loop;
    Close (Input_File);
 
-   -- Determine the top 3 counts.  Top_IDs (1) is the most frequently
-   -- occuring (highest count), Top_IDs (3) the least.
+   --  Determine the top 3 counts.  Top_IDs (1) is the most frequently
+   --  occuring (highest count), Top_IDs (3) the least.
    for ID in Container_ID loop
       declare
          ID_Count : constant Natural := Counts (ID);
