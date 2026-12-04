@@ -29,7 +29,6 @@ abstract project Config is
      ,"-gnatyr"   -- Check identifier references casing
      ,"-gnatyS"   -- Check no statements after THEN/ELSE
      ,"-gnatyt"   -- Check token spacing
-     ,"-gnatyu"   -- Check unnecessary blank lines
      ,"-gnatyx"   -- Check extra parentheses
    );
 
