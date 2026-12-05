@@ -1,6 +1,6 @@
 abstract project Config is
    type Build_Profile_Kind is ("development", "release");
-   Build_Profile : Build_Profile_Kind := "development";
+   Build_Profile : Build_Profile_Kind := external ("Build_Profile", "development");
 
    Common_Compiler_Switches := (
       "-gnat2022" -- Support Ada 2022 feature set
