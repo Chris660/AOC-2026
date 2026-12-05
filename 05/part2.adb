@@ -173,23 +173,19 @@ procedure Part2 is
 
    procedure Explore_All_Combinations (Value        : Display_Value;
                                        Result_Seen  : in out Display_Result_Set;
-                                       Buttons      : Button_Array;
-                                       Presses_Left : Natural) is
+                                       Buttons      : Button_Array) is
       New_Value : Display_Value;
    begin
       if not Result_Seen (Value) then
          Result_Seen (Value) := True;
 
-         --  Recursively process remaning presses.
-         if Presses_Left > 0 then
-            for Button of Buttons loop
-               New_Value := Press_Button (Value, Button);
-               Explore_All_Combinations (New_Value,
-                                         Result_Seen,
-                                         Buttons,
-                                         Presses_Left - 1);
-            end loop;
-         end if;
+         --  Recursively process remaning presses until all reachable values are seen
+         for Button of Buttons loop
+            New_Value := Press_Button (Value, Button);
+            Explore_All_Combinations (New_Value,
+                                      Result_Seen,
+                                      Buttons);
+         end loop;
       end if;
    end Explore_All_Combinations;
 
@@ -202,7 +198,7 @@ begin
       Seen    : Display_Result_Set := [others => False];
       Buttons : constant Button_Array := Parse_Input_File ("input");
    begin
-      Explore_All_Combinations (0, Seen, Buttons, 9999999);
+      Explore_All_Combinations (0, Seen, Buttons);
       Put_Line ("Total:" & Sum_Results (Seen)'Image);
    end;
 end Part2;
