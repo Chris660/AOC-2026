@@ -6,7 +6,7 @@ project Main is
    for Object_Dir use "build/" & Config.Build_Profile;
    for Create_Missing_Dirs use "True";
 
-   for Main use ("part1"); --, "part2");
+   for Main use ("part1", "part2");
 
    package Compiler is    
       for Default_Switches ("Ada") use Config.Compiler_Switches;    
