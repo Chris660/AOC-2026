@@ -36,7 +36,7 @@ abstract project Config is
 
    case Build_Profile is
       when "development" =>
-         Compiler_Switches := Compiler_Switches & ("-Og");
+         Compiler_Switches := Compiler_Switches & ("-O0");
 
       when "release" =>
          Compiler_Switches := Compiler_Switches & ("-O3");
