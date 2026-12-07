@@ -10,7 +10,6 @@
 --   - 1679
 --   - 2026
 
-with Ada.Assertions;      use Ada.Assertions;
 with Ada.Text_IO;         use Ada.Text_IO;
 with Ada.Integer_Text_IO; use Ada.Integer_Text_IO;
 
@@ -39,19 +38,6 @@ procedure Part2 is
       end if;
    end Add;
 
-   procedure Remove (Set : in out Connection_Set; Node : Node_ID) is
-   begin
-      for I in Set.Nodes'First .. Set.Length loop
-         if Set.Nodes (I) = Node then
-            for J in I .. Set.Length - 1 loop
-               Set.Nodes (J) := Set.Nodes (J + 1);
-            end loop;
-            Set.Length := @ - 1;
-            exit;
-         end if;
-      end loop;
-   end Remove;
-
    type Node_Connection_Array is array (Node_ID) of Connection_Set;
 
    procedure Connect (Connections : in out Node_Connection_Array;
@@ -64,18 +50,6 @@ procedure Part2 is
          Add (Connections (I), Node);
       end loop;
    end Connect;
-
-   procedure Remove (Connections : in out Node_Connection_Array; Node : Node_ID) is
-   begin
-      for I in 1 .. Connections (Node).Length loop
-         declare
-            Peer : constant Node_ID := Connections (Node).Nodes (I);
-         begin
-            Remove (Connections (Peer), Node);
-         end;
-      end loop;
-      Connections (Node).Length := 0;
-   end Remove;
 
    Parse_Error : exception;
 
@@ -124,35 +98,41 @@ begin
       end loop;
       Close (Input_File);
 
-      --  The light with ID 1 goes at coordinates 47,30.
-      --  The light with ID 2 goes at coordinates 29,59.
-      --  The light with ID 3 goes at coordinates 56,35.
-      --
-      --  what are the coordinates of the light with ID 2026?
-      --
-      --  Populate the Grid
-      --   - Find any corner
-      --   - Pick on for X direction, the other for Y
-      --   - Walk down in Y, recording the node IDs - these will be the starting points for each "row"
-      --   - Now walk the top edge in each row, filling the grid and removing the connections, creating a new "top"
-      --
       declare
-         Pos      : Node_ID;
-         Last_Pos : Node_ID;
-         Row      : Grid_Index := Grid_Index'First;
-
-         function Next_Edge (From, Prev : Node_ID) return Node_ID is
+         --  Find the next "edge" node (fewer than 4 connections)
+         function Next_Edge (From, Excludes : Node_ID) return Node_ID is
             This : Connection_Set renames Connections (From);
          begin
-            Put_Line ("Next_Edge: " & From'Image & Prev'Image);
             for ID of This.Nodes (1 .. This.Length) loop
-               if ID /= Prev and then Connections (ID).Length < 4 then
+               if ID /= Excludes and then Connections (ID).Length < 4 then
                   return ID;
                end if;
             end loop;
             raise Program_Error;
          end Next_Edge;
 
+
+         --  Find the node at Row, Col based on the connectivity the row above.
+         function Find_Node_At (Row, Col : Grid_Index) return Node_ID is
+            Above   : Connection_Set renames Connections (Grid (Row - 1, Col));
+            Left    : Connection_Set renames Connections (Grid (Row, Col - 1));
+            Exclude : constant Node_ID := Grid (Row - 1, Col - 1);
+         begin
+            for ID of Left.Nodes (1 .. Left.Length) loop
+               if ID /= Exclude then
+                  if Contains (Above, ID) then
+                     return ID;
+                  end if;
+               end if;
+            end loop;
+            raise Program_Error;
+         end Find_Node_At;
+
+         Pos      : Node_ID;
+         Last_Pos : Node_ID;
+         Next_Pos : Node_ID;
+
+      --  Part 1 - populate the Grid
       begin
          --  First, identify any corner
          for ID in Connections'Range loop
@@ -162,29 +142,64 @@ begin
             end if;
          end loop;
 
-         -- Walk connected edges (side length - 1) times to fill out the lights
-         -- in our top row.  Orientation doesn't matter at this point as we'll
-         -- be rotating & flipping the grid to find the correct light
-         -- coordinates later.
+         --  Fill the outside edges of the grid by following connected edge and
+         --  corner nodes.  Starting orientation doesn't matter at this point as
+         --  we'll be rotating & flipping the grid to find the correct light
+         --  coordinates later.
          Grid (1, 1) := Pos;
-         for Col in Grid_Index'First + 1.. Grid_Index'Last loop
-            Last_Pos := Grid (1, Grid_Index'Max (Col - 2, 1));
-            Pos := Next_Edge (Pos, Last_Pos);
-            Grid (1, Col) := Pos;
+         Last_Pos := Pos;
+
+         --  Top row - left to right
+         for Col in Grid_Index'First + 1 .. Grid_Index'Last loop
+            Next_Pos := Next_Edge (Pos, Last_Pos);
+            Last_Pos := Pos;
+            Pos := Next_Pos;
+            Grid (1, Col) := Next_Pos;
          end loop;
 
-         -- Now fill the remainder of the grid, row by row, left to right.
-         -- Exclude already filled connections to the left and above (Row
-         -- and Col - 1).
+         --  Right column - top to bottom
+         for Row in Grid_Index'First + 1 .. Grid_Index'Last loop
+            Next_Pos := Next_Edge (Pos, Last_Pos);
+            Last_Pos := Pos;
+            Pos := Next_Pos;
+            Grid (Row, Grid_Index'Last) := Next_Pos;
+         end loop;
 
+         --  Bottom row - right to left
+         for Col in reverse Grid_Index'First .. Grid_Index'Last - 1 loop
+            Next_Pos := Next_Edge (Pos, Last_Pos);
+            Last_Pos := Pos;
+            Pos := Next_Pos;
+            Grid (Grid_Index'Last, Col) := Next_Pos;
+         end loop;
 
-         Put_Line ("Grid:" & Grid'Image);
+         --  Left column - bottom to top
+         for Row in reverse Grid_Index'First + 1 .. Grid_Index'Last - 1 loop
+            Next_Pos := Next_Edge (Pos, Last_Pos);
+            Last_Pos := Pos;
+            Pos := Next_Pos;
+            Grid (Row, Grid_Index'First) := Next_Pos;
+         end loop;
 
+         --  Now fill the middle of the grid, row by row, left to right.
+         --  Exclude already filled connections to the left and above
+         --  (i.e. at col - 1 and row - 1).
+         for Col in Grid_Index'First + 1 .. Grid_Index'Last - 1 loop
+            for Row in Grid_Index'First + 1 .. Grid_Index'Last - 1 loop
+               Grid (Row, Col) := Find_Node_At (Row, Col);
+            end loop;
+         end loop;
 
-         --  Pick the next colum in this row, the other connection is the
-         --  first edge in the next row.
-         -- Pos := Connections (Pos).Nodes (1);
-         -- Next_Row := Connections (Pos).Nodes (2);
+         --  Part 1 - with the new method
+         Put ("Center node:");
+         Put_Line (Grid (1 + Grid_Index'Last / 2, 1 + Grid_Index'Last / 2)'Image);
       end;
+
+      --  Part 2 - transform the grid so that the light offsets are correct
+      --  The light with ID 1 goes at coordinates 47,30.
+      --  The light with ID 2 goes at coordinates 29,59.
+      --  The light with ID 3 goes at coordinates 56,35.
+      --
+      --  what are the coordinates of the light with ID 2026?
    end;
 end Part2;
