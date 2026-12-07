@@ -138,21 +138,19 @@ begin
       --
       declare
          Pos      : Node_ID;
-         Next_Row : Node_ID;
+         Last_Pos : Node_ID;
          Row      : Grid_Index := Grid_Index'First;
 
-         function Next_Edge (From : Node_ID) return Node_ID is
-            Rec        : Connection_Set renames Connections (From);
-            Lowest_ID  : Node_ID := Rec.Nodes (1);
-            Lowest_Len : Connection_Count := 4;
+         function Next_Edge (From, Prev : Node_ID) return Node_ID is
+            This : Connection_Set renames Connections (From);
          begin
-            for ID of Rec.Nodes (1 .. Rec.Length) loop
-               if ID /= From and then Connections (ID).Length < Lowest_Len then
-                  Lowest_ID := ID;
-                  Lowest_Len := Connections (ID).Length;
+            Put_Line ("Next_Edge: " & From'Image & Prev'Image);
+            for ID of This.Nodes (1 .. This.Length) loop
+               if ID /= Prev and then Connections (ID).Length < 4 then
+                  return ID;
                end if;
             end loop;
-            return Lowest_ID;
+            raise Program_Error;
          end Next_Edge;
 
       begin
@@ -164,25 +162,29 @@ begin
             end if;
          end loop;
 
-         --  Pick the next colum in this row, the other connection is the
-         --  first edge in the next row.
-         Pos := Connections (Pos).Nodes (1);
-         Next_Row := Connections (Pos).Nodes (2);
-
-         --  Add the corner
-         Grid (Row, 1) := Pos;
-         Remove (Connections, Pos);
-
-         -- Walk the row until we meet another corner
-         for Col in 2 .. Grid_Index'Last loop
-            Grid (Row, Col) := Pos;
-            Remove (Connections, Pos);
-
-            -- Advance
-            Pos := Next_Edge (Pos);
+         -- Walk connected edges (side length - 1) times to fill out the lights
+         -- in our top row.  Orientation doesn't matter at this point as we'll
+         -- be rotating & flipping the grid to find the correct light
+         -- coordinates later.
+         Grid (1, 1) := Pos;
+         for Col in Grid_Index'First + 1.. Grid_Index'Last loop
+            Last_Pos := Grid (1, Grid_Index'Max (Col - 2, 1));
+            Pos := Next_Edge (Pos, Last_Pos);
+            Grid (1, Col) := Pos;
          end loop;
 
-         Put (Grid'Image);
+         -- Now fill the remainder of the grid, row by row, left to right.
+         -- Exclude already filled connections to the left and above (Row
+         -- and Col - 1).
+
+
+         Put_Line ("Grid:" & Grid'Image);
+
+
+         --  Pick the next colum in this row, the other connection is the
+         --  first edge in the next row.
+         -- Pos := Connections (Pos).Nodes (1);
+         -- Next_Row := Connections (Pos).Nodes (2);
       end;
    end;
 end Part2;
