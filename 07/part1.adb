@@ -27,8 +27,8 @@ procedure Part1 is
       ((A.X + B.X) / 2, (A.Y + B.Y) / 2);
 
    type Symbol_Kind is (Unknown, Absolute, Relative, Between);
-   type Symbol_Entry (Kind : Symbol_Kind := Unknown);
-   type Symbol_Reference is not null access Symbol_Entry;
+   type Symbol_Holder;
+   type Symbol_Reference is not null access Symbol_Holder;
    type Symbol_Entry (Kind : Symbol_Kind := Unknown) is
       record
          case Kind is
@@ -48,6 +48,13 @@ procedure Part1 is
          end case;
       end record;
 
+      type Symbol_Holder is
+         --  XXX: can't change the discriminant of an allocated acces type!
+         --  https://stackoverflow.com/a/35192917
+         record
+            Symbol : Symbol_Entry;
+         end record;
+
       package Symbol_Maps is new Ada.Containers.Indefinite_Hashed_Maps
          (Key_Type        => String,
           Element_Type    => Symbol_Reference,
@@ -63,14 +70,15 @@ procedure Part1 is
          Inserted : Boolean;
       begin
          if Position = No_Element then
-            Table.Insert (Name, new Symbol_Entry, Position, Inserted);
+            Table.Insert (Name, new Symbol_Holder, Position, Inserted);
          end if;
          return Element (Position);
       end Symbol;
 
       Evaluation_Error : exception;
 
-      function Evaluate (Symbol : Symbol_Reference) return Location is
+      function Evaluate (Handle : Symbol_Reference) return Location is
+         Symbol : Symbol_Entry renames Handle.Symbol;
       begin
          case Symbol.Kind is
             when Unknown =>
@@ -108,16 +116,16 @@ begin
       --   6: SHOVEL is between F and C
       --   7: F is at 9960,13817
       --   8: D is between E and B
-      Symbol (Table, "A").all := (Absolute, Pos    => (10606, 13707));
-      Symbol (Table, "B").all := (Relative, Offset => (17, -161), From => Symbol (Table, "A"));
-      Symbol (Table, "C").all := (Relative, Offset => (-91, 60), From => Symbol (Table, "D"));
-      Symbol (Table, "E").all := (Absolute, Pos    => (10379, 13888));
-      Symbol (Table, "G").all := (Relative, Offset => (0, 0), From => Symbol (Table, "H"));
-      Symbol (Table, "SHOVEL").all := (Between,
+      Symbol (Table, "A").Symbol := (Absolute, Pos    => (10606, 13707));
+      Symbol (Table, "B").Symbol := (Relative, Offset => (17, -161), From => Symbol (Table, "A"));
+      Symbol (Table, "C").Symbol := (Relative, Offset => (-91, 60), From => Symbol (Table, "D"));
+      Symbol (Table, "E").Symbol := (Absolute, Pos    => (10379, 13888));
+      Symbol (Table, "G").Symbol := (Relative, Offset => (0, 0), From => Symbol (Table, "H"));
+      Symbol (Table, "SHOVEL").Symbol := (Between,
                                        Left  => Symbol (Table, "F"),
                                        Right => Symbol (Table, "C"));
-      Symbol (Table, "F").all := (Absolute, Pos    => (9960, 13817));
-      Symbol (Table, "D").all := (Between,
+      Symbol (Table, "F").Symbol := (Absolute, Pos    => (9960, 13817));
+      Symbol (Table, "D").Symbol := (Between,
                                   Left  => Symbol (Table, "E"),
                                   Right => Symbol (Table, "B"));
 
