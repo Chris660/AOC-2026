@@ -201,5 +201,85 @@ begin
       --  The light with ID 3 goes at coordinates 56,35.
       --
       --  what are the coordinates of the light with ID 2026?
+      --
+      --  So, I know that a decent solution will probably involve building
+      --  a coordinate transformation matrix, and testing the results of
+      --  a series of flips / rotations.
+      declare
+         type Coord is
+            record
+               Row : Integer;
+               Col : Integer;
+            end record;
+
+         type Offset is new Coord;
+
+         function "-" (A, B : Coord) return Offset is
+            (A.Row - B.Row, A.Col - B.Col);
+
+         function "+" (A : Coord; B : Offset) return Coord is
+            (A.Row + B.Row, A.Col + B.Col);
+
+         function "-" (A, B : Offset) return Offset is
+            (A.Row - B.Row, A.Col - B.Col);
+
+         function "+" (A, B : Offset) return Offset is
+            (A.Row + B.Row, A.Col + B.Col);
+
+         --  From puzzle page
+         Ref_L1 : constant Coord := (47, 30);
+         Ref_L2 : constant Coord := (29, 59);
+         Ref_L3 : constant Coord := (56, 35);
+
+         subtype Reference_Node_ID is Node_ID range 1 .. 3;
+         type Position_Array is array (Reference_Node_ID) of Coord;
+         type Offset_Array   is array (Reference_Node_ID) of Offset;
+
+         Reference_Coords : constant Position_Array := [Ref_L1, Ref_L2, Ref_L3];
+
+         function Distances (Locations : Position_Array) return Offset_Array is
+            ([for I in Reference_Node_ID => Locations (I) - Locations (Offset_Array'First)]);
+
+         Reference_Offsets : constant Offset_Array := Distances (Reference_Coords);
+
+         function Find (Node : Node_ID) return Coord is
+         begin
+            for Row in Grid_Index loop
+               for Col in Grid_Index loop
+                  if Grid (Row, Col) = Node then
+                     return (Row, Col);
+                  end if;
+               end loop;
+            end loop;
+            raise Program_Error;
+         end Find;
+
+         function Flip_Horizontal (Pos : Offset) return Offset is
+            (Row => Pos.Row, Col => -Pos.Col);
+
+         function Flip_Horizontal (Offsets : Offset_Array) return Offset_Array is
+            ([for X of Offsets => Flip_Horizontal (X)]);
+
+         Node_2026_Pos    : constant Coord  := Find (2026);
+         Node_2026_Offset : constant Offset := Node_2026_Pos - Ref_L1;
+
+      begin
+         declare
+            Postions  : constant Position_Array := [for ID in Reference_Node_ID => Find (ID)];
+            Offsets   : constant Offset_Array   := Distances (Postions);
+            H_Flipped : constant Offset_Array   := Flip_Horizontal (Offsets);
+
+            Node_2026_New_Offset : constant Offset := Flip_Horizontal (Node_2026_Offset);
+            Node_2026_New_Pos    : constant Coord  := Ref_L1 + Node_2026_New_Offset;
+            
+         begin
+            Put_Line ("Target position:   " & Node_2026_Pos'Image);
+            Put_Line ("Target offset:     " & Node_2026_Offset'Image);
+            Put_Line ("Target new offset: " & Node_2026_New_Offset'Image);
+            Put_Line ("Target new pos:    " & Node_2026_New_Pos'Image);
+
+            -- TODO: finish me
+         end;
+      end;
    end;
 end Part2;
