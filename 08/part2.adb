@@ -1,4 +1,5 @@
 with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Numerics.Elementary_Functions;
 
 procedure Part2 is
    Part_2_Offset : constant := 100_000_000_000_000;
@@ -28,14 +29,16 @@ procedure Part2 is
    --    3. Stop when the source index is within the starting seed (step 0?)
    --       and read out the character.
    function Steps_Required (Target, Start : Integer_64) return Integer_64 is
-      Step : Integer_64 := 0;
-      Sum  : Integer_64 := Start;
+      use Ada.Numerics.Elementary_Functions;
    begin
-      while Sum < Target loop
-         Step := @ + 1;
-         Sum  := @ + Step;
-      end loop;
-      return Step;
+      --  To solve: f(Step) = 0.5 * Step^2 + 0.5 * Step + Start - Target
+      declare
+         A, B  : constant Float := 0.5;
+         C     : constant Float := Float (Start) - Float (Target);
+         Steps : constant Float := (-B + Sqrt (B * B - 4.0 * A * C)) / (2.0 * A);
+      begin
+         return Integer_64 (Float'Ceiling (Steps));
+      end;
    end Steps_Required;
 
    function Prev_Index (Index    : Integer_64;
