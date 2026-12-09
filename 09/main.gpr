@@ -1,0 +1,24 @@
+with "../config.gpr";
+
+project Main is
+   for Exec_Dir use ".";
+   for Source_Dirs use (".");
+   for Object_Dir use "build/" & Config.Build_Profile;
+   for Create_Missing_Dirs use "True";
+
+   for Main use ("part1");
+
+   package Compiler is    
+      for Default_Switches ("Ada") use Config.Compiler_Switches;    
+   end Compiler;    
+     
+   package Binder is    
+      case Config.Build_Profile is
+         when "development" =>
+            for Switches ("Ada") use ("-Es"); --  Symbolic traceback    
+
+         when others =>
+            null;
+      end case;
+   end Binder;
+end Main;
