@@ -299,6 +299,57 @@ procedure Part2 is
       return Changed;
    end Deduce_Traces;
 
+   function Fill_Ambiguous_Traces (Board : in out Grid;
+                                   Y, X  : Grid_Index) return Boolean is
+      Allowed      : Component_Mask;
+      Left_Filled  : constant Boolean := Board (Y, X - 1) /= Unknown;
+      Right_Filled : constant Boolean := Board (Y, X + 1) /= Unknown;
+      Above_Filled : constant Boolean := Board (Y - 1, X) /= Unknown;
+      Below_Filled : constant Boolean := Board (Y + 1, X) /= Unknown;
+   begin
+      --  Try each possible allowed component, recursively filling connected Unknown cells.
+      Allowed := Allowed_Below (Board (Y - 1, X))  -- Above
+             and Allowed_Above (Board (Y + 1, X))  -- Below
+             and Allowed_Right (Board (Y, X - 1))  -- Left
+             and Allowed_Left  (Board (Y, X + 1)); -- Right
+
+      for C in Allowed'Range when Allowed (C) loop
+         --  Try Component C in this location
+         --  Put_Line ("Trying " & C'Image & " at " & Y'Image & "," & X'Image);
+         Board (Y, X) := C;
+         if (Left_Filled  or else Fill_Ambiguous_Traces (Board, Y, X - 1)) and then
+            (Right_Filled or else Fill_Ambiguous_Traces (Board, Y, X + 1)) and then
+            (Above_Filled or else Fill_Ambiguous_Traces (Board, Y - 1, X)) and then
+            (Below_Filled or else Fill_Ambiguous_Traces (Board, Y + 1, X))
+         then
+            return True;
+         end if;
+      end loop;
+
+      --  All options exhausted, reset this component to Unknown and backtrack
+      Board (Y, X) := Unknown;
+
+      return False;
+   end Fill_Ambiguous_Traces;
+
+   function Fill_Ambiguous_Traces (Board : in out Grid) return Boolean is
+   begin
+      --  Loop all inner cells (top to bottom, left to right), excluding the sentinal border.
+      for Y in 1 .. Board'Last (1) - 1 loop
+         for X in 1 .. Board'Last (2) - 1 loop
+            if Board (Y, X) = Unknown then
+               --  An to fill this region (there will be several connected Unknowns).
+               if not Fill_Ambiguous_Traces (Board, Y, X) then
+                  Put_Line ("Failed to fill region @" & Y'Image & "," & X'Image);
+                  return False;
+               end if;
+            end if;
+         end loop;
+      end loop;
+
+      return True;
+   end Fill_Ambiguous_Traces;
+
    procedure Put (Board : Grid) is
    begin
       --  Loop the inner cells, skipping the sentinal border.
@@ -312,12 +363,17 @@ procedure Part2 is
 
 begin
    declare
-      Board : Grid := Read_File ("input");
+      Board : Grid := Read_File ("example3");
    begin
       while Deduce_Traces (Board) loop
          null;
       end loop;
       Put (Board);
-      Put_Line ("Time: " & Time (Board)'Image);
+      Put_Line ("Part 1 time: " & Time (Board)'Image);
+
+      if Fill_Ambiguous_Traces (Board) then
+         Put (Board);
+         Put_Line ("Part 2 time: " & Time (Board)'Image);
+      end if;
    end;
 end Part2;
