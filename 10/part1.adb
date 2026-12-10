@@ -1,4 +1,6 @@
 with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Containers.Hashed_Sets;
+with Ada.Containers.Hashed_Maps;
 
 procedure Part1 is
    type Tile is (Wall, Floor, Robot, Crystal);
@@ -12,6 +14,13 @@ procedure Part1 is
          Height : Map_Size  := 0;
          Data   : Map_Array := [others => [others => Wall]];
       end record;
+
+   type Location is
+      record
+         X : Map_Index;
+         Y : Map_Index;
+      end record;
+   type Location_List is array (Positive range <>) of Location;
 
    function Is_Empty (Map : Map_Region) return Boolean is
       (Map.Width = 0 and then Map.Height = 0);
@@ -55,6 +64,21 @@ procedure Part1 is
       end return;
    end Load_Map_Region;
 
+   function Robot_Locations (Map : Map_Region) return Location_List is
+      Robots : Location_List (1 .. 16);
+      Count  : Natural := 0;
+   begin
+      for Y in 1 .. Map.Height loop
+         for X in 1 .. Map.Width loop
+            if Map.Data (Y, X) = Robot then
+               Count := @ + 1;
+               Robots (Count) := (X => X, Y => Y);
+            end if;
+         end loop;
+      end loop;
+      return Robots (1 .. Count);
+   end Robot_Locations;
+
    Input_File : File_Type;
    Map        : Map_Region;
 
@@ -63,7 +87,8 @@ begin
    loop
       Map := Load_Map_Region (Input_File);
       exit when Is_Empty (Map);
-      Put_Line ("Loaded map: " & Map.Width'Image & "x" & Map.Height'Image);
+      Put_Line ("Loaded map: " & Map.Width'Image & " x " & Map.Height'Image);
+      Put_Line ("Robots at: " & Robot_Locations (Map)'Image);
    end loop;
    Close (Input_File);
 end Part1;
