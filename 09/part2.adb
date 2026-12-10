@@ -260,6 +260,17 @@ procedure Part2 is
       end return;
    end Time;
 
+   procedure Put (Board : Grid) is
+   begin
+      --  Loop the inner cells, skipping the sentinal border.
+      for Y in 1 .. Board'Last (1) - 1 loop
+         for X in 1 .. Board'Last (2) - 1 loop
+            Put (To_Character (Board (Y, X)));
+         end loop;
+         New_Line;
+      end loop;
+   end Put;
+
    function Deduce_Traces (Board : in out Grid) return Boolean is
       Allowed  : Component_Mask;
       Changed  : Boolean := False;
@@ -299,10 +310,20 @@ procedure Part2 is
       return Changed;
    end Deduce_Traces;
 
-
    function Obstruction_Count (Board : Grid) return Natural is
-      ([for C of Board => (if C = Obstruction then 1 else 0)]'Reduce ("+", 0));
+      Count : Natural := 0;
+   begin
+      --  Loop the inner cells, skipping the sentinal border.
+      for Y in 1 .. Board'Last (1) - 1 loop
+         for X in 1 .. Board'Last (2) - 1 loop
+            if Board (Y, X) = Obstruction then
+               Count := @ + 1;
+            end if;
+         end loop;
+      end loop;
 
+      return Count;
+   end Obstruction_Count;
 
    function Fill_Ambiguous_Traces (Board : in out Grid) return Boolean is
       --  Picking the top left corner as a starting point, head right ...
@@ -316,72 +337,83 @@ procedure Part2 is
       --  NOTE: this won't work if the starting point is an Obstruction.
       --  Could also detect small closed loops more efficiently.
       type Direction is (Left, Right, Down, Up);
-      
-      Grid_Cell_Count : constant Natural := Natural (Board'Length (1) - 2)
-                                          * Natural (Board'Length (2) - 2)
-                                          - Obstruction_Count (Board);
 
-      function Walk (Board  : in out Grid;
-                     Y, X   : Grid_Index;
-                     Moving : Direction;
-                     Steps  : Natural) return Boolean
+      Wire_Count : constant Natural := Natural (Board'Length (1) - 2)
+                                     * Natural (Board'Length (2) - 2)
+                                     - Obstruction_Count (Board);
+
+      procedure Move (Board  : Grid;
+                      Y, X   : in out Grid_Index;
+                      Moving : in out Direction) is
+      begin
+         case Board (Y, X) is
+            when Below_Right =>
+               if Moving = Up then
+                  Moving := Right;
+               elsif Moving = Left then
+                  Moving := Down;
+               end if;
+
+            when Below_Left =>
+               if Moving = Up then
+                  Moving := Left;
+               elsif Moving = Right then
+                  Moving := Down;
+               end if;
+
+            when Above_Right =>
+               if Moving = Down then
+                  Moving := Right;
+               elsif Moving = Left then
+                  Moving := Up;
+               end if;
+
+            when Above_Left =>
+               if Moving = Down then
+                  Moving := Left;
+               elsif Moving = Right then
+                  Moving := Up;
+               end if;
+
+            when Unknown | Obstruction =>
+               raise Program_Error;
+
+            when others =>
+               null; -- no change in direction
+         end case;
+
+         case Moving is
+            when Left  => X := @ - 1;
+            when Right => X := @ + 1;
+            when Up    => Y := @ - 1;
+            when Down  => Y := @ + 1;
+         end case;
+      end Move;
+
+      function Walk (Board     : in out Grid;
+                     Y, X      : Grid_Index;
+                     Moving    : Direction;
+                     Remaining : Natural) return Boolean
       is
          Allowed    : Component_Mask;
          Next_Y     : Grid_Index := Y;
          Next_X     : Grid_Index := X;
-         Next_Steps : Natural := Steps;
-         Next_Move  : Direction := Moving;
+         Next_Steps : Natural    := Remaining;
+         Next_Move  : Direction  := Moving;
       begin
-         -- Locate the next Unknown Symbol
-         while Board (Next_Y, Next_X) /= Unknown and then Next_Steps < Grid_Cell_Count loop
-            case Board (Next_Y, Next_X) is
-               when Below_Right =>
-                  if Next_Move = Up then
-                     Next_Move := Right;
-                  elsif Next_Move = Left then
-                     Next_Move := Down;
-                  end if;
-
-               when Below_Left =>
-                  if Next_Move = Up then
-                     Next_Move := Left;
-                  elsif Next_Move = Right then
-                     Next_Move := Down;
-                  end if;
-
-               when Above_Right =>
-                  if Next_Move = Down then
-                     Next_Move := Right;
-                  elsif Next_Move = Left then
-                     Next_Move := Up;
-                  end if;
-
-               when Above_Left =>
-                  if Next_Move = Down then
-                     Next_Move := Left;
-                  elsif Next_Move = Right then
-                     Next_Move := Up;
-                  end if;
-
-               when others =>
-                  null; -- no change in direction
-            end case;
-
-            case Next_Move is
-               when Left  => Next_X := @ - 1;
-               when Right => Next_X := @ + 1;
-               when Up    => Next_Y := @ - 1;
-               when Down  => Next_Y := @ + 1;
-            end case;
-
-            Next_Steps := @ + 1;
-
-            if Next_X = X and then Next_Y = Y then
-               return Next_Steps >= Grid_Cell_Count;
+         --  Locate the next Unknown Symbol
+         while Board (Next_Y, Next_X) /= Unknown loop
+            if Next_Steps = 0 then
+               Put_Line ("Out of steps at " & Next_Y'Image & ',' & Next_X'Image);
+               return Next_X = 1 and then Next_Y = 1;
             end if;
 
-            if Next_Steps >= Grid_Cell_Count then
-               return Next_X = 1 and then Next_Y = 1;
+            Move (Board, Next_Y, Next_X, Next_Move);
+            Next_Steps := @ - 1;
+
+            if Next_Y = 1 and then Next_X = 1 then
+               -- Put_Line ("Back at start with " & Next_Steps'Image & " steps remaining");
+               return Next_Steps = 0;
             end if;
          end loop;
 
@@ -394,10 +426,9 @@ procedure Part2 is
 
          for C in Allowed'Range when Allowed (C) loop
             --  Try Component C in this location
-            Put_Line ("Trying " & C'Image & " at " & Next_Y'Image & "," & Next_X'Image & " moving " & Next_Move'Image);
             Board (Next_Y, Next_X) := C;
 
-            if Walk (Board, Next_Y, Next_X, Moving => Next_Move, Steps => Next_Steps) then
+            if Walk (Board, Next_Y, Next_X, Moving => Next_Move, Remaining => Next_Steps) then
                return True;
             end if;
          end loop;
@@ -410,22 +441,11 @@ procedure Part2 is
 
    begin
       if Board (1, 1) = Below_Right then
-         return Walk (Board, Y => 1, X => 2, Moving => Right, Steps => 1);
+         return Walk (Board, Y => 1, X => 1, Moving => Right, Remaining => Wire_Count);
       else
          raise Invalid_Input;
       end if;
    end Fill_Ambiguous_Traces;
-
-   procedure Put (Board : Grid) is
-   begin
-      --  Loop the inner cells, skipping the sentinal border.
-      for Y in 1 .. Board'Last (1) - 1 loop
-         for X in 1 .. Board'Last (2) - 1 loop
-            Put (To_Character (Board (Y, X)));
-         end loop;
-         New_Line;
-      end loop;
-   end Put;
 
 begin
    declare
