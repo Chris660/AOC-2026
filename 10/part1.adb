@@ -1,9 +1,11 @@
-with Ada.Text_IO; use Ada.Text_IO;
-with Ada.Containers.Hashed_Sets;
 with Ada.Containers.Hashed_Maps;
+with Ada.Containers.Vectors;
+with Ada.Text_IO; use Ada.Text_IO;
 
 procedure Part1 is
    type Tile is (Wall, Floor, Robot, Crystal);
+
+   type Step_Count is range 0 .. 2**64 - 1;
 
    subtype Map_Size is Natural range 0 .. 100;
    subtype Map_Index is Map_Size range 1 .. 100;
@@ -79,8 +81,78 @@ procedure Part1 is
       return Robots (1 .. Count);
    end Robot_Locations;
 
-   Input_File : File_Type;
-   Map        : Map_Region;
+   package Search is
+      function Steps_To_Crystal (Map : Map_Region; Start : Location) return Step_Count;
+   end Search;
+
+   package body Search is
+      use Ada.Containers;
+
+      function Hash (L : Location) return Hash_Type is
+      begin
+         return Hash_Type'Mod (L.Y * 1000 + L.X);
+      end Hash;
+
+      package Location_Vectors is new Vectors
+         (Index_Type   => Positive,
+          Element_Type => Location);
+
+      package Location_Cache is new Hashed_Maps
+         (Key_Type        => Location,
+          Element_Type    => Location,
+          Hash            => Hash,
+          Equivalent_Keys => "=");
+
+      function Steps_To_Crystal (Map   : Map_Region;
+                                 Start : Location) return Step_Count is
+         Frontier   : Location_Vectors.Vector;
+         From_Cache : Location_Cache.Map;
+         Pos        : Location := Start;
+
+         procedure Expand_Search (Pos, Next : Location) is
+            Next_Tile : constant Tile := Map.Data (Next.Y, Next.X);
+         begin
+            if (Next_Tile = Floor or else Next_Tile = Crystal)
+               and then not From_Cache.Contains (Next)
+            then
+               Frontier.Append (Next);
+               From_Cache.Insert (Next, Pos);
+            end if;
+         end Expand_Search;
+
+      begin
+         Frontier.Append (Pos);
+
+         while not Frontier.Is_Empty loop
+            Pos := Frontier.First_Element;
+            Frontier.Delete_First;
+
+            --  Terminate our search when we encounter the crystal
+            exit when Map.Data (Pos.Y, Pos.X) = Crystal;
+
+            --  Search in all orthogonal directions left, right, up, down
+            Expand_Search (Pos, (Pos with delta X => Pos.X - 1)); -- left
+            Expand_Search (Pos, (Pos with delta X => Pos.X + 1)); -- right
+            Expand_Search (Pos, (Pos with delta Y => Pos.Y - 1)); -- up
+            Expand_Search (Pos, (Pos with delta Y => Pos.Y + 1)); -- down
+         end loop;
+
+         --  Walk back sthough the cache, counting our steps
+         declare
+            Steps : Step_Count := 0;
+         begin
+            while Pos /= Start loop
+               Pos   := From_Cache.Element (Pos);
+               Steps := @ + 1;
+            end loop;
+            return Steps;
+         end;
+      end Steps_To_Crystal;
+   end Search;
+
+   Input_File    : File_Type;
+   Map           : Map_Region;
+   Part1_Product : Step_Count := 1;
 
 begin
    Open (Input_File, Name => "input", Mode => In_File);
@@ -88,7 +160,18 @@ begin
       Map := Load_Map_Region (Input_File);
       exit when Is_Empty (Map);
       Put_Line ("Loaded map: " & Map.Width'Image & " x " & Map.Height'Image);
-      Put_Line ("Robots at: " & Robot_Locations (Map)'Image);
+      declare
+         Robots : constant Location_List := Robot_Locations (Map);
+         Steps  : Step_Count := 0;
+      begin
+         for Robot of Robots loop
+            Steps := @ + Search.Steps_To_Crystal (Map, Robot);
+         end loop;
+         Put_Line ("Steps: " & Steps'Image);
+         Part1_Product := @ * Steps;
+      end;
    end loop;
    Close (Input_File);
+
+   Put_Line ("Part 1: " & Part1_Product'Image);
 end Part1;
