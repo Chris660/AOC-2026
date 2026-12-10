@@ -299,55 +299,121 @@ procedure Part2 is
       return Changed;
    end Deduce_Traces;
 
-   function Fill_Ambiguous_Traces (Board : in out Grid;
-                                   Y, X  : Grid_Index) return Boolean is
-      Allowed      : Component_Mask;
-      Left_Filled  : constant Boolean := Board (Y, X - 1) /= Unknown;
-      Right_Filled : constant Boolean := Board (Y, X + 1) /= Unknown;
-      Above_Filled : constant Boolean := Board (Y - 1, X) /= Unknown;
-      Below_Filled : constant Boolean := Board (Y + 1, X) /= Unknown;
-   begin
-      --  Try each possible allowed component, recursively filling connected Unknown cells.
-      Allowed := Allowed_Below (Board (Y - 1, X))  -- Above
-             and Allowed_Above (Board (Y + 1, X))  -- Below
-             and Allowed_Right (Board (Y, X - 1))  -- Left
-             and Allowed_Left  (Board (Y, X + 1)); -- Right
 
-      for C in Allowed'Range when Allowed (C) loop
-         --  Try Component C in this location
-         --  Put_Line ("Trying " & C'Image & " at " & Y'Image & "," & X'Image);
-         Board (Y, X) := C;
-         if (Left_Filled  or else Fill_Ambiguous_Traces (Board, Y, X - 1)) and then
-            (Right_Filled or else Fill_Ambiguous_Traces (Board, Y, X + 1)) and then
-            (Above_Filled or else Fill_Ambiguous_Traces (Board, Y - 1, X)) and then
-            (Below_Filled or else Fill_Ambiguous_Traces (Board, Y + 1, X))
-         then
-            return True;
-         end if;
-      end loop;
+   function Obstruction_Count (Board : Grid) return Natural is
+      ([for C of Board => (if C = Obstruction then 1 else 0)]'Reduce ("+", 0));
 
-      --  All options exhausted, reset this component to Unknown and backtrack
-      Board (Y, X) := Unknown;
-
-      return False;
-   end Fill_Ambiguous_Traces;
 
    function Fill_Ambiguous_Traces (Board : in out Grid) return Boolean is
-   begin
-      --  Loop all inner cells (top to bottom, left to right), excluding the sentinal border.
-      for Y in 1 .. Board'Last (1) - 1 loop
-         for X in 1 .. Board'Last (2) - 1 loop
-            if Board (Y, X) = Unknown then
-               --  An to fill this region (there will be several connected Unknowns).
-               if not Fill_Ambiguous_Traces (Board, Y, X) then
-                  Put_Line ("Failed to fill region @" & Y'Image & "," & X'Image);
-                  return False;
-               end if;
+      --  Picking the top left corner as a starting point, head right ...
+      --   - Follow the wire until we find an Unknown cell, keeping a count of
+      --     cells visited.
+      --   - Determine possible Components for the Unknown cell.
+      --   - Try each in turn, recusively following the wire for each choice.
+      --   - The recursion terminates once we visit Grid_Size cells, if this
+      --     we've arrived back at our starting point - we have a solution.
+      --
+      --  NOTE: this won't work if the starting point is an Obstruction.
+      --  Could also detect small closed loops more efficiently.
+      type Direction is (Left, Right, Down, Up);
+      
+      Grid_Cell_Count : constant Natural := Natural (Board'Length (1) - 2)
+                                          * Natural (Board'Length (2) - 2)
+                                          - Obstruction_Count (Board);
+
+      function Walk (Board  : in out Grid;
+                     Y, X   : Grid_Index;
+                     Moving : Direction;
+                     Steps  : Natural) return Boolean
+      is
+         Allowed    : Component_Mask;
+         Next_Y     : Grid_Index := Y;
+         Next_X     : Grid_Index := X;
+         Next_Steps : Natural := Steps;
+         Next_Move  : Direction := Moving;
+      begin
+         -- Locate the next Unknown Symbol
+         while Board (Next_Y, Next_X) /= Unknown and then Next_Steps < Grid_Cell_Count loop
+            case Board (Next_Y, Next_X) is
+               when Below_Right =>
+                  if Next_Move = Up then
+                     Next_Move := Right;
+                  elsif Next_Move = Left then
+                     Next_Move := Down;
+                  end if;
+
+               when Below_Left =>
+                  if Next_Move = Up then
+                     Next_Move := Left;
+                  elsif Next_Move = Right then
+                     Next_Move := Down;
+                  end if;
+
+               when Above_Right =>
+                  if Next_Move = Down then
+                     Next_Move := Right;
+                  elsif Next_Move = Left then
+                     Next_Move := Up;
+                  end if;
+
+               when Above_Left =>
+                  if Next_Move = Down then
+                     Next_Move := Left;
+                  elsif Next_Move = Right then
+                     Next_Move := Up;
+                  end if;
+
+               when others =>
+                  null; -- no change in direction
+            end case;
+
+            case Next_Move is
+               when Left  => Next_X := @ - 1;
+               when Right => Next_X := @ + 1;
+               when Up    => Next_Y := @ - 1;
+               when Down  => Next_Y := @ + 1;
+            end case;
+
+            Next_Steps := @ + 1;
+
+            if Next_X = X and then Next_Y = Y then
+               return Next_Steps >= Grid_Cell_Count;
+            end if;
+
+            if Next_Steps >= Grid_Cell_Count then
+               return Next_X = 1 and then Next_Y = 1;
             end if;
          end loop;
-      end loop;
 
-      return True;
+         --  We now have an Unknown cell at Next_Y, Next_X
+         --  Try each possible allowed component, recursively filling connected Unknown cells.
+         Allowed := Allowed_Below (Board (Next_Y - 1, Next_X))  -- Above
+                and Allowed_Above (Board (Next_Y + 1, Next_X))  -- Below
+                and Allowed_Right (Board (Next_Y, Next_X - 1))  -- Left
+                and Allowed_Left  (Board (Next_Y, Next_X + 1)); -- Right
+
+         for C in Allowed'Range when Allowed (C) loop
+            --  Try Component C in this location
+            Put_Line ("Trying " & C'Image & " at " & Next_Y'Image & "," & Next_X'Image & " moving " & Next_Move'Image);
+            Board (Next_Y, Next_X) := C;
+
+            if Walk (Board, Next_Y, Next_X, Moving => Next_Move, Steps => Next_Steps) then
+               return True;
+            end if;
+         end loop;
+
+         --  All options exhausted, reset this component to Unknown and backtrack
+         Board (Next_Y, Next_X) := Unknown;
+
+         return False;
+      end Walk;
+
+   begin
+      if Board (1, 1) = Below_Right then
+         return Walk (Board, Y => 1, X => 2, Moving => Right, Steps => 1);
+      else
+         raise Invalid_Input;
+      end if;
    end Fill_Ambiguous_Traces;
 
    procedure Put (Board : Grid) is
