@@ -170,14 +170,13 @@ procedure Part2 is
          end loop;
       end Map_Steps_From;
 
-
       procedure Step_All_To_Target (Steps_To_Target : Step_Map;
                                     Start           : Location_List)
       is
-         Robots  : Location_List := Start;
-         Visited : Position_Cache.Set;
-         Costs   : array (Direction) of Step_Count;
-         Steps   : Step_Count := 0;
+         Robots    : Location_List := Start;
+         Visited   : Position_Cache.Set;
+         Costs     : array (Direction) of Step_Count;
+         Steps     : Step_Count := 0;
       begin
          --  Mark the starting location as visited.
          Visited.Insert (Robots);
@@ -187,20 +186,32 @@ procedure Part2 is
             --  were commanded to step in each cardinal direction.
             for Command in Direction loop
                Costs (Command) := 0;
-               for R of Robots loop
-                  declare
-                     Next_Pos   : Location := Move (R, Command);
-                     Next_Steps : Step_Count := Steps_To_Target (Next_Pos.Y, Next_Pos.X);
-                  begin
-                     --  If the robot is blocked in the selected direction - stay put
-                     --  and add the step count for the current location.
-                     if Next_Steps = Invalid_Steps then
-                        Next_Pos   := R;
-                        Next_Steps := Steps_To_Target (R.Y, R.X);
-                     end if;
-                     Costs (Command) := @ + Next_Steps;
-                  end;
-               end loop;
+               declare
+                  Null_Move : Boolean := True;
+               begin
+                  for R of Robots loop
+                     declare
+                        Next_Pos   : Location := Move (R, Command);
+                        Next_Steps : Step_Count := Steps_To_Target (Next_Pos.Y, Next_Pos.X);
+                     begin
+                        --  If the robot is blocked in the selected direction - stay put
+                        --  and add the step count for the current location.
+                        if Next_Steps = Invalid_Steps then
+                           Next_Pos   := R;
+                           Next_Steps := Steps_To_Target (R.Y, R.X);
+                        else
+                           Null_Move  := False;
+                        end if;
+
+                        Costs (Command) := @ + Next_Steps;
+                     end;
+                  end loop;
+
+                  --  XXX: is this needed?
+                  if Null_Move then
+                     Costs (Command) := Invalid_Steps;
+                  end if;
+               end;
             end loop;
 
             -- Determine the directions having the lowest total cost
@@ -225,20 +236,27 @@ procedure Part2 is
                   end;
                end loop;
 
-               --  TODO: check if this is a previously visited set of locations
-
                Put_Line ("Moved " & Next_Command'Image & ": " & Robots'Image);
 
+               --  TODO: check if this is a previously visited set of locations
+               exit when Visited.Contains (Robots);
                Visited.Insert (Robots);
             end;
 
             Steps := @ + 1;
 
-            exit when Steps = 18;
+            exit when (for all R of Robots => Steps_To_Target (R.Y, R.X) = 0);
          end loop;
       end Step_All_To_Target;
 
    end Search;
+
+   procedure Pause is
+      S : String := Get_Line;
+      pragma Unreferenced (S);
+   begin
+      null;
+   end Pause;
 
    Input_File    : File_Type;
    Map           : Map_Region;
@@ -264,10 +282,13 @@ begin
             Search.Map_Steps_From (Map, Crystal, Steps);
          end loop;
 
+         Put_Line (Steps'Image);
+
          --  Step all robots towards their respective targets.
          Search.Step_All_To_Target (Steps, Robots);
+
+         Pause;
       end;
-      exit; --  FIXME
    end loop;
    Close (Input_File);
 
