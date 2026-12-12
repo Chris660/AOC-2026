@@ -93,8 +93,9 @@ procedure Part2 is
       procedure Map_Steps_From (Map   : Map_Region;
                                From  : Location;
                                Steps : in out Step_Map);
-      procedure Step_All_To_Target (Steps_To_Target : Step_Map;
-                                    Start           : Location_List);
+      function Step_All_To_Target (Steps_To_Target : Step_Map;
+                                   Start           : Location_List;
+                                   Target          : Location_List) return Step_Count;
    end Search;
 
    package body Search is
@@ -130,7 +131,7 @@ procedure Part2 is
          end return;
       end Empty_Step_Map;
 
-      function Move (Pos : Location; Dir : Direction) return Location is
+      function Offset (Pos : Location; Dir : Direction) return Location is
          (case Dir is
             when Up    => (Pos with delta Y => Pos.Y - 1),
             when Down  => (Pos with delta Y => Pos.Y + 1),
@@ -163,90 +164,108 @@ procedure Part2 is
             Frontier.Delete_First;
 
             --  Search in all orthogonal directions left, right, up, down
-            Expand_Search (Pos, Move (Pos, Left));
-            Expand_Search (Pos, Move (Pos, Right));
-            Expand_Search (Pos, Move (Pos, Up));
-            Expand_Search (Pos, Move (Pos, Down));
+            Expand_Search (Pos, Offset (Pos, Left));
+            Expand_Search (Pos, Offset (Pos, Right));
+            Expand_Search (Pos, Offset (Pos, Up));
+            Expand_Search (Pos, Offset (Pos, Down));
          end loop;
       end Map_Steps_From;
 
-      procedure Step_All_To_Target (Steps_To_Target : Step_Map;
-                                    Start           : Location_List)
+      function Step_All_To_Target (Steps_To_Target : Step_Map;
+                                   Start           : Location_List;
+                                   Target          : Location_List) return Step_Count
       is
-         Robots    : Location_List := Start;
-         Visited   : Position_Cache.Set;
-         Costs     : array (Direction) of Step_Count;
-         Steps     : Step_Count := 0;
-      begin
-         --  Mark the starting location as visited.
-         Visited.Insert (Robots);
+         function Move (Positions : Location_List; Dir : Direction) return Location_List is
+            New_Position : Location;
+         begin
+            return Result : Location_List (Positions'Range) do
+               for I in Positions'Range loop
+                  New_Position := Offset (Positions (I), Dir);
+                  if Steps_To_Target (New_Position.Y, New_Position.X) = Invalid_Steps then
+                     Result (I) := Positions (I); -- blocked, unchanged
+                  else
+                     Result (I) := New_Position;
+                  end if;
+               end loop;
+            end return;
+         end Move;
 
-         loop
-            --  Consider the cost (total remaining steps) if each robot
-            --  were commanded to step in each cardinal direction.
+         function Walk_From (From               : Location_List;
+                             Previously_Visited : Position_Cache.Set) return Step_Count
+         is
+            Visited : Position_Cache.Set := Previously_Visited;
+            Costs   : array (Direction) of Step_Count;
+         begin
+            if From = Target then
+               return 0;
+            end if;
+
+            -- We've been here before, no sense retreading the same path
+            if Visited.Contains (From) then
+               return Invalid_Steps;
+            end if;
+
+            --  Mark the current location as visited.
+            Visited.Insert (From);
+
+            --  Lookup the Steps_To_Target 
             for Command in Direction loop
                Costs (Command) := 0;
-               declare
-                  Null_Move : Boolean := True;
-               begin
-                  for R of Robots loop
-                     declare
-                        Next_Pos   : Location := Move (R, Command);
-                        Next_Steps : Step_Count := Steps_To_Target (Next_Pos.Y, Next_Pos.X);
-                     begin
-                        --  If the robot is blocked in the selected direction - stay put
-                        --  and add the step count for the current location.
-                        if Next_Steps = Invalid_Steps then
-                           Next_Pos   := R;
-                           Next_Steps := Steps_To_Target (R.Y, R.X);
-                        else
-                           Null_Move  := False;
-                        end if;
-
-                        Costs (Command) := @ + Next_Steps;
-                     end;
-                  end loop;
-
-                  --  XXX: is this needed?
-                  if Null_Move then
-                     Costs (Command) := Invalid_Steps;
-                  end if;
-               end;
-            end loop;
-
-            -- Determine the directions having the lowest total cost
-            Put_Line (Costs'Image);
-            declare
-               Next_Command : Direction := Up;
-            begin
-               for D in Direction loop
-                  if Costs (D) < Costs (Next_Command) then
-                     Next_Command := D;
-                  end if;
-               end loop;
-
-               --  Step all robots in the chosen direction
-               for R of Robots loop
+               for R of From loop
                   declare
-                     New_Pos : constant Location := Move (R, Next_Command);
+                     Next_Pos   : Location := Offset (R, Command);
+                     Next_Steps : Step_Count := Steps_To_Target (Next_Pos.Y, Next_Pos.X);
                   begin
-                     if Steps_To_Target (New_Pos.Y, New_Pos.X) /= Invalid_Steps then
-                        R := New_Pos;
+                     --  If the robot is blocked in the selected direction - stay put
+                     --  and add the step count for the current location.
+                     if Next_Steps = Invalid_Steps then
+                        Next_Pos   := R;
+                        Next_Steps := Steps_To_Target (R.Y, R.X);
                      end if;
+
+                     Costs (Command) := @ + Next_Steps;
                   end;
                end loop;
+            end loop;
 
-               Put_Line ("Moved " & Next_Command'Image & ": " & Robots'Image);
+            --  Recursively Walk only the Direction(s) with the fewest total steps
+            --  The aim is to reduce the total step count as fast as possible
+            declare
+               Lowest_Cost  : Step_Count := Invalid_Steps;
+               Move_Counts  : array (Direction) of Step_Count := [others => Invalid_Steps];
+               Fewest_Moves : Step_Count := Invalid_Steps;
+            begin
+               for Cost of Costs loop
+                  Lowest_Cost := Step_Count'Min (Cost, @);
+               end loop;
 
-               --  TODO: check if this is a previously visited set of locations
-               exit when Visited.Contains (Robots);
-               Visited.Insert (Robots);
+               --  Short circuit futile moves
+               if Lowest_Cost = Invalid_Steps then
+                  return Invalid_Steps;
+               end if;
+               
+               for D in Direction loop
+                  if Costs (D) = Lowest_Cost then
+                     Move_Counts (D) := Walk_From (Move (From, D), Visited);
+                  end if;
+               end loop;
+
+               --  Return the lowest step count + this step
+               for Count of Move_Counts loop
+                  Fewest_Moves := Step_Count'Min (Count, @);
+               end loop;
+
+               if Fewest_Moves = Invalid_Steps then
+                  return Invalid_Steps;
+               else
+                  return Fewest_Moves + 1;
+               end if;
             end;
+         end Walk_From;
 
-            Steps := @ + 1;
-
-            exit when (for all R of Robots => Steps_To_Target (R.Y, R.X) = 0);
-         end loop;
+         Visited : Position_Cache.Set;
+      begin
+         return Walk_From (Start, Visited);
       end Step_All_To_Target;
 
    end Search;
@@ -285,8 +304,13 @@ begin
          Put_Line (Steps'Image);
 
          --  Step all robots towards their respective targets.
-         Search.Step_All_To_Target (Steps, Robots);
-
+         declare
+            Count : constant Step_Count := Search.Step_All_To_Target (Steps,
+                                                                      Start => Robots,
+                                                                      Target => Crystals);
+         begin
+            Put_Line ("Part 2 steps: " & Count'Image);
+         end;
          Pause;
       end;
    end loop;
