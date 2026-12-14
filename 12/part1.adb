@@ -264,6 +264,12 @@ begin
    begin
       Load_File (Input_File, Info, State);
 
+      --  NOTES:
+      --   - Recursive expansions will have multiple exits
+      --   - Need to connect all aligned neighboring doors with weighted graph edges
+      --   - Connect all left hand exits to 0 cost start node, and all right hand
+      --     exits to a 0 cost end node, then calculate shortest path between start/end?
+
       Put_Line ("Day 12");
       Put_Line (Info'Image);
       Put_Line (State'Image);
